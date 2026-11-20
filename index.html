@@ -118,6 +118,19 @@ button:disabled{opacity:.3;cursor:not-allowed}
 .hlseg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .hlseg .opt{font-size:17px;padding:12px 4px}
 .wrap>.wrap{margin:0}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(5,9,14,.55);display:flex;align-items:center;justify-content:center;padding:max(20px,env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-right,0px)) max(20px,env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px))}
+.mbox{background:var(--paper);color:var(--ink);border-radius:18px;padding:22px 18px 16px;width:100%;max-width:360px;box-shadow:0 20px 50px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:16px;animation:pop .16s ease-out}
+@keyframes pop{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
+.mbox h2{margin:0;font-family:var(--display);font-weight:800;font-size:24px;line-height:1.15;text-transform:uppercase;letter-spacing:.02em;text-wrap:balance}
+.mbox p{margin:0;color:var(--muted);font-size:16px;line-height:1.45}
+.mbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mbtns button{padding:14px 8px;border-radius:12px;font-family:var(--display);font-weight:800;font-size:19px;text-transform:uppercase;letter-spacing:.03em}
+.mbtns .mno{background:var(--soft);color:var(--ink);border:2px solid var(--line)}
+.mbtns .mok{background:var(--btn);color:var(--btn-fg)}
+.mbtns .mok.danger{background:var(--rec);color:#fff}
+.chev{font-family:var(--display);font-weight:800;font-size:24px;color:var(--muted);padding:0 4px}
+.delscene{background:transparent;color:var(--rec);border:2px solid var(--rec);font-weight:700;font-size:15px;padding:10px;border-radius:10px}
+@media (prefers-reduced-motion:reduce){.mbox{animation:none}}
 .arch{display:flex;flex-direction:column;gap:8px;margin-top:6px}
 .arow{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px 12px;border-top:1px solid var(--line);cursor:pointer;background:var(--paper);color:var(--ink);width:100%;text-align:left;border-radius:0;font:inherit}
 .arow:first-child{border-top:0}
@@ -336,6 +349,13 @@ h1{font-family:var(--display);font-weight:800;font-size:28px;line-height:1;margi
 
 </div>
 <div class="toast" id="toast" hidden></div>
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="mbox">
+    <h2 id="mTitle"></h2>
+    <p id="mText"></p>
+    <div class="mbtns"><button class="mno" id="mNo">Abbrechen</button><button class="mok" id="mOk">OK</button></div>
+  </div>
+</div>
 
 <script>
 (function(){
@@ -401,6 +421,8 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 
 const pad=n=>String(n).padStart(2,"0");
 function fmtDur(ms){if(!(ms>=0))ms=0;const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?h+":"+pad(m)+":"+pad(x):pad(m)+":"+pad(x);}
+// Timecode des Anpfiffs in der Aufnahme
+function kickText(h){const hv=S.halves[h];if(!hv||!hv.kick||!hv.rec)return "";let t="Anpfiff bei "+fmtDur(hv.kick-hv.rec);if(h===2&&hv.kick2)t+=", 2. HZ bei "+fmtDur(hv.kick2-hv.rec);return t}
 function etLen(){return (S.hl||45)>=45?15:10}
 function minute(t,half){
   if(half===3)return "i.E.";
@@ -466,7 +488,7 @@ function render(){
     const opts=[];if(!S.extra.includes("et")&&!S.extra.includes("pen"))opts.push(["et","Verlängerung"]);if(!S.extra.includes("pen"))opts.push(["pen","Elfmeter­schießen"]);opts.push(["end","Spielende"]);
     opts.forEach(([k,l])=>{const b=document.createElement("button");b.id="ch-"+k;b.textContent=l;if(k==="end")b.className="end";b.addEventListener("click",()=>choose(k));ch.appendChild(b)});}
   const ub=$("btnUndo"),ul=undoLabel();ub.hidden=!ul;
-  if(ul){ub.textContent=pendingUndo?"Nochmal tippen zum Zurücknehmen":"↶ Zurücknehmen: "+ul;ub.classList.toggle("confirm",pendingUndo)}
+  if(ul){ub.textContent="↶ Zurücknehmen: "+ul}
   $("btnStep").parentElement.style.gridTemplateColumns=(nx||!ch.hidden)?"":"1fr";
   $("top").hidden=true;
   const pen=curHalf()===3,shown=pen?PEN_TYPES:MATCH_TYPES;
@@ -562,7 +584,8 @@ function step(){
   if(!nextStep()&&S.extra.includes("pen"))S.final=true;
   save();haptic();
   if(!S.final)keepAwake(); else if(wake){wake.release().catch(()=>{});}
-  toast(s.lbl);render();
+  if(s.key==="kick"||s.key==="kick2")toast(s.lbl+" · "+fmtDur(S.halves[s.half][s.key]-S.halves[s.half].rec));else toast(s.lbl);
+  render();
 }
 function choose(k){
   if(!choicePending())return;
@@ -576,11 +599,24 @@ function undoLabel(){
   if(S.extra.length&&S.phase===extraStart())return "Auswahl "+(S.extra[S.extra.length-1]==="et"?"Verlängerung":"Elfmeterschießen");
   const l=lastStep();return l?l.lbl:"";
 }
+// Bestätigung als Fenster in der Mitte
+let askResolve=null;
+function ask(title,text,okLabel,danger){
+  return new Promise(res=>{
+    askResolve=res;$("mTitle").textContent=title;$("mText").textContent=text||"";$("mText").hidden=!text;
+    const ok=$("mOk");ok.textContent=okLabel||"OK";ok.className="mok"+(danger?" danger":"");
+    $("modal").hidden=false;haptic();setTimeout(()=>$("mNo").focus(),0);
+  });
+}
+function closeAsk(v){if(!askResolve)return;$("modal").hidden=true;const r=askResolve;askResolve=null;r(v)}
+$("mNo").addEventListener("click",()=>closeAsk(false));
+$("mOk").addEventListener("click",()=>closeAsk(true));
+$("modal").addEventListener("click",e=>{if(e.target.id==="modal")closeAsk(false)});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeAsk(false)});
 let pendingUndo=false,undoTimer=null;
-function undo(){
-  if(!undoLabel())return;
-  if(!pendingUndo){pendingUndo=true;clearTimeout(undoTimer);undoTimer=setTimeout(()=>{pendingUndo=false;render()},3000);render();return}
-  clearTimeout(undoTimer);pendingUndo=false;
+async function undo(){
+  const ul=undoLabel();if(!ul)return;
+  if(!await ask("Schritt zurücknehmen?","„"+ul+"“ wird zurückgenommen.","Zurück",false))return;
   if(S.final){const auto=S.extra.includes("pen")&&!nextStep();S.final=false;if(!auto){save();haptic();toast("Zurück: Spielende");render();return}}
   else if(S.extra.length&&S.phase===extraStart()){const x=S.extra.pop();save();haptic();toast("Zurück: Auswahl");render();return}
   const s=lastStep();
@@ -600,7 +636,12 @@ function editor(e){
   const ty=document.createElement("div");ty.className="types";
   TYPES.filter(([k])=>(e.half===3?PEN_TYPES:MATCH_TYPES).includes(k)).forEach(([k,nm])=>{const b=document.createElement("button");b.className="opt"+(e.type===k?" on":"");b.textContent=nm;b.addEventListener("click",()=>set("type",k));ty.appendChild(b)});
   const fin=document.createElement("button");fin.className="fin";fin.textContent="Fertig";fin.addEventListener("click",()=>{editId=null;renderLog();toast("Gespeichert")});
-  box.append(l1,seg,l2,ty,fin);return box;
+  const del=document.createElement("button");del.className="delscene";del.id="delscene";del.textContent="Szene löschen";
+  del.addEventListener("click",async()=>{
+    if(!await ask("Szene löschen?",typeName(e.type)+" · "+teamName(e.team)+" · "+fmtDur(e.t-evStart(e)),"Löschen",true))return;
+    S.events=S.events.filter(x=>x.id!==e.id);editId=null;save();haptic();toast("Gelöscht");renderScore();renderReport();renderLog();
+  });
+  box.append(l1,seg,l2,ty,fin,del);return box;
 }
 // Filter in der Liste (nur Anzeige, die kopierte Liste bleibt vollständig)
 let filterType="";
@@ -624,7 +665,7 @@ function renderLog(){
   const m=Object.assign({},scoreMap().m,penMap().m);
   [3,2,1,0].forEach(h=>{
     const ev=S.events.filter(e=>e.half===h&&fmatch(e,filterType)).sort((a,b)=>b.t-a.t);if(!ev.length)return;
-    const hh=document.createElement("div");hh.className="halfhead";hh.textContent=SEG_NAMES[h]+(recs(h).length>1?" · "+recs(h).length+" Dateien":"");L.appendChild(hh);
+    const hh=document.createElement("div");hh.className="halfhead";hh.textContent=SEG_NAMES[h]+(kickText(h)?" · "+kickText(h):"")+(recs(h).length>1?" · "+recs(h).length+" Dateien":"");L.appendChild(hh);
     const multi=recs(h).length>1;
     ev.forEach(e=>{
       const r=document.createElement("div");r.className="row"+(editId===e.id?" open":"");
@@ -637,13 +678,7 @@ function renderLog(){
       if(m[e.id]){const sc=document.createElement("span");sc.className="sc";sc.textContent=m[e.id];tx.appendChild(sc)}
       const em=document.createElement("em");em.textContent=teamName(e.team);tx.appendChild(em);
       w.append(bd,tx);
-      const d=document.createElement("button");d.className="del"+(pendingDel===e.id?" confirm":"");d.id="del-"+e.id;
-      d.textContent=pendingDel===e.id?"Löschen?":"✕";d.setAttribute("aria-label","Eintrag löschen");
-      d.addEventListener("click",ev=>{ev.stopPropagation();
-        if(pendingDel===e.id){S.events=S.events.filter(x=>x.id!==e.id);pendingDel=null;save();toast("Gelöscht");renderScore();}
-        else{pendingDel=e.id;clearTimeout(delTimer);delTimer=setTimeout(()=>{pendingDel=null;renderLog()},3000);}
-        renderLog();
-      });
+      const d=document.createElement("span");d.className="chev";d.setAttribute("aria-hidden","true");d.textContent=editId===e.id?"–":"›";
       r.append(t,w,d);L.appendChild(r);
       if(editId===e.id)L.appendChild(editor(e));
     });
@@ -654,9 +689,9 @@ function exportText(){
   const d=new Date(S.date),m=Object.assign({},scoreMap().m,penMap().m);
   const lines=[S.home+" – "+S.away,pad(d.getDate())+"."+pad(d.getMonth()+1)+"."+d.getFullYear(),"Endstand: "+endText(),""];
   [0,1,2,3].forEach(h=>{
-    const ev=S.events.filter(e=>e.half===h).sort((a,b)=>a.t-b.t);if(!ev.length)return;
+    const ev=S.events.filter(e=>e.half===h).sort((a,b)=>a.t-b.t);if(!ev.length&&!S.halves[h].kick)return;
     const multi=recs(h).length>1;let lastF=0;
-    lines.push(SEG_NAMES[h]);
+    lines.push(SEG_NAMES[h]+(kickText(h)?" ("+kickText(h)+")":""));
     ev.forEach(e=>{
       if(multi&&evFile(e)!==lastF){lastF=evFile(e);lines.push("– Datei "+lastF+" –")}
       lines.push(fmtDur(e.t-evStart(e))+"  |  "+typeName(e.type)+(m[e.id]?" ("+m[e.id]+")":"")+"  |  "+teamName(e.team));
@@ -709,10 +744,10 @@ function renderArch(){
       const bt=document.createElement("div");bt.className="abtns";
       const b1=document.createElement("button");b1.className="pri";b1.textContent=navigator.share?"Teilen":"Kopieren";b1.addEventListener("click",()=>shareText(txt,g.home+" – "+g.away));
       const b2=document.createElement("button");b2.textContent="Kopieren";b2.addEventListener("click",()=>copyText(txt));
-      const b3=document.createElement("button");b3.className=archDel===g.date?"danger":"";b3.textContent=archDel===g.date?"Wirklich?":"Löschen";
-      b3.addEventListener("click",()=>{
-        if(archDel===g.date){saveArch(loadArch().filter(x=>x.date!==g.date));archDel=null;archOpen=null;haptic();toast("Gelöscht");renderArch();return}
-        archDel=g.date;clearTimeout(archDelT);archDelT=setTimeout(()=>{archDel=null;renderArch()},3000);renderArch();
+      const b3=document.createElement("button");b3.textContent="Löschen";
+      b3.addEventListener("click",async()=>{
+        if(!await ask("Spiel löschen?",g.home+" – "+g.away+" wird aus dem Archiv gelöscht.","Löschen",true))return;
+        saveArch(loadArch().filter(x=>x.date!==g.date));archOpen=null;haptic();toast("Gelöscht");renderArch();
       });
       bt.append(b1,b2,b3);det.append(pre,bt);L.appendChild(det);
     }
@@ -727,10 +762,8 @@ function copyList(){
 }
 
 let pendingNew=false,newTimer=null;
-function newGame(){
-  const b=$("btnNew");
-  if(!pendingNew){pendingNew=true;b.classList.add("confirm");b.textContent="Nochmal tippen – Spiel kommt ins Archiv";clearTimeout(newTimer);newTimer=setTimeout(()=>{pendingNew=false;b.classList.remove("confirm");b.textContent="Neues Spiel"},3000);return}
-  clearTimeout(newTimer);pendingNew=false;b.classList.remove("confirm");b.textContent="Neues Spiel";
+async function newGame(){
+  if(!await ask("Neues Spiel?","Das aktuelle Spiel wird im Archiv gespeichert.","Neues Spiel",false))return;
   archiveCurrent();
   const h=S.home,a=S.away;selH=S.hc||selH;selA=S.ac||selA;S=null;lastScore=null;try{localStorage.removeItem(KEY)}catch(e){}
   $("inHome").value=h;$("inAway").value=a;render();
