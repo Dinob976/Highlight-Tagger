@@ -146,6 +146,7 @@ button:disabled{opacity:.3;cursor:not-allowed}
 .abtns button{padding:11px 6px;border-radius:10px;font-weight:700;font-size:15px;background:var(--paper);color:var(--ink);border:2px solid var(--line)}
 .abtns button.pri{background:var(--ok);border-color:var(--ok);color:#fff}
 .abtns button.danger{background:var(--rec);border-color:var(--rec);color:#fff}
+.abtns button.json{grid-column:1/-1}
 .choices{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;min-width:0}
 .choices button{font-family:var(--display);font-weight:800;font-size:17px;text-transform:uppercase;letter-spacing:.02em;line-height:1.05;padding:10px 4px;border-radius:14px;background:var(--btn);color:var(--btn-fg);box-shadow:inset 0 -4px 0 rgba(0,0,0,.3);min-width:0}
 .choices button.end{background:var(--paper);color:var(--ink);border:2px solid var(--line);box-shadow:none}
@@ -340,6 +341,7 @@ h1{font-family:var(--display);font-weight:800;font-size:28px;line-height:1;margi
     <div class="actions">
       <button class="btn copy" id="btnShare" hidden>Liste teilen</button>
       <button class="btn copy" id="btnCopy">Liste kopieren</button>
+      <button class="btn ghost" id="btnJson">.json-Export für CutClient</button>
       <button class="btn ghost" id="btnUndo"></button>
       <textarea id="fallback" readonly hidden aria-label="Liste zum manuellen Kopieren"></textarea>
       <button class="btn ghost" id="btnNew">Neues Spiel</button>
@@ -714,6 +716,53 @@ function shareText(txt,title){
 }
 function shareList(){shareText(exportText(),S.home+" – "+S.away)}
 
+// ---------- JSON-Export (CutClient) ----------
+const JTYPES={tor:["goal","Tor"],gc:["big_chance","Großchance"],elf:["penalty","Elfmeter"],rot:["red_card","Rote Karte"],hl:["highlight","Highlight"],est:["shootout_scored","Elfmeterschießen – getroffen"],esm:["shootout_missed","Elfmeterschießen – verschossen"]};
+const FPS=25;
+function jSec(ms){return Math.round(Math.max(0,ms))/1000}
+function jTC(ms){ms=Math.max(0,Math.round(ms));const s=Math.floor(ms/1000),f=Math.floor(ms%1000/(1000/FPS));return pad(Math.floor(s/3600))+":"+pad(Math.floor(s%3600/60))+":"+pad(s%60)+":"+pad(f)}
+function jDate(ms){const d=new Date(ms);return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
+function jISO(ms){const d=new Date(ms),o=-d.getTimezoneOffset(),a=Math.abs(o);return jDate(ms)+"T"+pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds())+"."+String(d.getMilliseconds()).padStart(3,"0")+(o<0?"-":"+")+pad(Math.floor(a/60))+":"+pad(a%60)}
+function jsonData(){
+  const sm=scoreMap(),pm=penMap(),segs=[],evs=[],fileNo={};let n=0;
+  [0,1,2,3].forEach(h=>{const hv=S.halves[h];if(!hv.rec)return;
+    recs(h).forEach((st,i)=>{fileNo[h+"-"+(i+1)]=++n});
+    const sg={segment:h+1,name:SEG_NAMES[h],recording_file:fileNo[h+"-1"],recording_started_at:jISO(hv.rec)};
+    if(hv.kick){sg.kickoff_offset_seconds=jSec(hv.kick-hv.rec);sg.kickoff_timecode=jTC(hv.kick-hv.rec)}
+    if(h===2&&hv.kick2){sg.second_half_kickoff_offset_seconds=jSec(hv.kick2-hv.rec);sg.second_half_kickoff_timecode=jTC(hv.kick2-hv.rec)}
+    if(hv.end){const r=recs(h).filter(x=>x<=hv.end).pop()||hv.rec;sg.end_offset_seconds=jSec(hv.end-r);sg.end_timecode=jTC(hv.end-r)}
+    segs.push(sg);
+  });
+  sorted().forEach((e,i)=>{
+    const off=e.t-evStart(e),ty=JTYPES[e.type]||[e.type,typeName(e.type)],m=minute(e.t,e.half);
+    const o={id:i+1,segment:e.half+1,recording_file:fileNo[e.half+"-"+evFile(e)]||null,type:ty[0],label:ty[1],
+      team:e.team==="h"?"home":"away",team_name:teamName(e.team),
+      offset_seconds:jSec(off),timecode:jTC(off),match_minute:m==="vor Anpfiff"?null:m,
+      score_after:sm.m[e.id]||pm.m[e.id]||null,tagged_at:jISO(e.t)};
+    if(e.num)o.player_number=e.num;
+    evs.push(o);
+  });
+  const match={home:S.home,away:S.away,date:jDate(S.date),half_length_minutes:S.hl||45,final_score:{home:sm.h,away:sm.a},result_text:endText()};
+  if(etPlayed()){match.after_extra_time=true;match.extra_time_half_length_minutes=etLen()}
+  if(penPlayed())match.penalty_shootout={home:pm.h,away:pm.a};
+  return{format:"highlight-tagger-events",format_version:1,exported_at:jISO(Date.now()),match,
+    video:{format:"AVCHD",fps:FPS,time_reference:"offset_seconds und timecode zählen ab Start der jeweiligen Aufnahme (pro Halbzeit eine Aufnahme). tagged_at ist die Uhrzeit des Handys beim Antippen."},
+    event_types:Object.fromEntries(Object.values(JTYPES)),segments:segs,events:evs};
+}
+function jsonName(){return (S.home+"_"+S.away+"_"+jDate(S.date)).replace(/[^0-9A-Za-zÄÖÜäöüß_-]+/g,"-").replace(/-+/g,"-")+".json"}
+function shareJSON(txt,name){
+  let f=null;
+  try{for(const ty of ["application/json","text/plain"]){const c=new File([txt],name,{type:ty});if(navigator.canShare&&navigator.canShare({files:[c]})){f=c;break}}}catch(e){}
+  if(f){navigator.share({files:[f]}).catch(e=>{if(e&&e.name==="AbortError")return;saveJSON(txt,name)});return}
+  saveJSON(txt,name);
+}
+function saveJSON(txt,name){
+  try{const u=URL.createObjectURL(new Blob([txt],{type:"application/json"})),a=document.createElement("a");
+    a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);toast("JSON-Datei gespeichert");
+  }catch(e){copyText(txt)}
+}
+function exportJSONFor(G){const run=()=>[JSON.stringify(jsonData(),null,2),jsonName()];const [txt,name]=G?withGame(G,run):run();shareJSON(txt,name)}
+
 // ---------- Archiv ----------
 const ARCHKEY="dl-highlight-tagger-archiv";
 function loadArch(){try{return JSON.parse(localStorage.getItem(ARCHKEY)||"[]")}catch(e){return []}}
@@ -749,7 +798,8 @@ function renderArch(){
         if(!await ask("Spiel löschen?",g.home+" – "+g.away+" wird aus dem Archiv gelöscht.","Löschen",true))return;
         saveArch(loadArch().filter(x=>x.date!==g.date));archOpen=null;haptic();toast("Gelöscht");renderArch();
       });
-      bt.append(b1,b2,b3);det.append(pre,bt);L.appendChild(det);
+      const b4=document.createElement("button");b4.className="json";b4.textContent=".json-Export für CutClient";b4.addEventListener("click",()=>exportJSONFor(g));
+      bt.append(b1,b2,b3,b4);det.append(pre,bt);L.appendChild(det);
     }
   });
 }
@@ -823,6 +873,7 @@ $("btnStep").addEventListener("click",step);
 $("btnUndo").addEventListener("click",undo);
 $("btnCopy").addEventListener("click",copyList);
 $("btnShare").addEventListener("click",shareList);
+$("btnJson").addEventListener("click",()=>exportJSONFor());
 if(navigator.share){$("btnShare").hidden=false;$("btnCopy").className="btn ghost";}
 $("btnNew").addEventListener("click",newGame);
 
