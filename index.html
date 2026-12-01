@@ -250,7 +250,7 @@ h1{font-family:var(--display);font-weight:800;font-size:28px;line-height:1;margi
 .goals li .n{display:flex;align-items:center;gap:8px}
 .goals li .n::before{content:"";width:12px;height:12px;border-radius:50%;flex:none}
 .goals li .n.h::before{background:var(--home);box-shadow:inset 0 0 0 2px var(--home-edge)} .goals li .n.a::before{background:var(--away);box-shadow:inset 0 0 0 2px var(--away-edge)}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .stat{background:var(--soft);border-radius:10px;padding:8px 6px;text-align:center;min-width:0}
 .stat b{display:block;font-family:var(--display);font-weight:800;font-size:28px;line-height:1}
 .stat small{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);display:block;overflow:hidden;text-overflow:ellipsis}
@@ -363,6 +363,8 @@ h1{font-family:var(--display);font-weight:800;font-size:28px;line-height:1;margi
 (function(){
 const KEY="dl-highlight-tagger-v1";
 const ICON={
+  eig:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8.5h-5.5a3.5 3.5 0 0 0 0 7H16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M13.6 13.1L16 15.5l-2.4 2.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  elfv:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15V5h18v10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M7 5v10M11 5v10M15 5v10M3 9h18M3 12h18" stroke="currentColor" stroke-width=".8" opacity=".55"/><path d="M10 17.6l4 4M14 17.6l-4 4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
   tor:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.2l4.2 3-1.6 4.9H9.4L7.8 10.2z" fill="currentColor"/><path d="M12 7.2V2.6M16.2 10.2l4.3-1.4M14.6 15.1l2.7 3.7M9.4 15.1l-2.7 3.7M7.8 10.2L3.5 8.8" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>',
   elf:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15V5h18v10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M7 5v10M11 5v10M15 5v10M3 9h18M3 12h18" stroke="currentColor" stroke-width=".8" opacity=".55"/><circle cx="12" cy="20" r="2.2" fill="currentColor"/></svg>',
   rot:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="17" rx="2" transform="rotate(10 12 11)" fill="#ff2b3a" stroke="#fff" stroke-width="1.8"/></svg>',
@@ -373,8 +375,9 @@ const ICON={
 };
 const MOON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="currentColor"/></svg>';
 const SUN='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-const TYPES=[["tor","Tor"],["gc","Großchance"],["elf","Elfmeter"],["rot","Rote Karte"],["hl","Highlight"],["est","Getroffen"],["esm","Verschossen"]];
-const MATCH_TYPES=["tor","gc","elf","rot","hl"],PEN_TYPES=["est","esm","hl"];
+const TYPES=[["hl","Highlight"],["tor","Tor"],["elf","Elfmeter - foul"],["elfv","Elfmeter - verschossen"],["rot","Rote Karte"],["eig","Eigentor"],["est","Getroffen"],["esm","Verschossen"]];
+const MATCH_TYPES=["hl","tor","elf","elfv","rot","eig"],PEN_TYPES=["est","esm","hl"];
+const OLD_NAMES={gc:"Großchance"};
 const SEG_NAMES=["1. Halbzeit","2. Halbzeit","Verlängerung","Elfmeterschießen"];
 const CHECK=[["akku","Akku geladen","Kamera und Monitor"],["karte","Karte formatiert","Vorher alles gesichert"],["format","24p und FX eingestellt","AVCHD, höchste Qualität"],["dual","Dual-Aufnahme an","Zweite Datei für die Taktik"]];
 const MODEKEY="dl-highlight-tagger-mode",CHECKKEY="dl-highlight-tagger-check";
@@ -459,10 +462,13 @@ function evStart(e){return e.rs||S.halves[e.half].rec}
 function evFile(e){return e.f||1}
 function canTag(){if(S.final)return false;const l=lastStep();if(!l)return false;const hv=S.halves[l.half];return !!hv.rec&&!hv.end}
 function teamName(t){return t==="h"?S.home:S.away}
-function typeName(k){return (TYPES.find(x=>x[0]===k)||[k,k])[1]}
+function typeName(k){return (TYPES.find(x=>x[0]===k)||[k,OLD_NAMES[k]||k])[1]}
+// Tor zählt für das getippte Team, Eigentor (getippt beim Team des Spielers) für den Gegner
+function isGoal(e){return e.type==="tor"||e.type==="eig"}
+function goalFor(e){return e.type==="eig"?(e.team==="h"?"a":"h"):e.team}
 function sorted(){return S.events.slice().sort((a,b)=>a.t-b.t)}
 // Spielstand nach jedem Tor (chronologisch)
-function scoreMap(){const m={};let h=0,a=0;sorted().forEach(e=>{if(e.type==="tor"){e.team==="h"?h++:a++;m[e.id]=h+":"+a}});return{m,h,a}}
+function scoreMap(){const m={};let h=0,a=0;sorted().forEach(e=>{if(isGoal(e)){goalFor(e)==="h"?h++:a++;m[e.id]=h+":"+a}});return{m,h,a}}
 // Elfmeterschießen separat zählen
 function penMap(){const m={};let h=0,a=0;sorted().forEach(e=>{if(e.type==="est"){e.team==="h"?h++:a++;m[e.id]=h+":"+a}});return{m,h,a}}
 function endText(){const s=scoreMap();let t=s.h+":"+s.a;if(etPlayed())t+=" n.V.";if(penPlayed()){const p=penMap();t+=", "+p.h+":"+p.a+" i.E."}return t}
@@ -531,8 +537,8 @@ function resetCheck(){checked={};try{localStorage.removeItem(CHECKKEY)}catch(e){
 function summary(){
   const ev=sorted(),cnt=k=>ev.filter(e=>e.type===k).length;
   let h=0,a=0,hzH=0,hzA=0;const goals=[];
-  ev.forEach(e=>{if(e.type!=="tor")return;e.team==="h"?h++:a++;if(e.half===0){hzH=h;hzA=a}goals.push({min:minute(e.t,e.half),sc:h+":"+a,team:e.team})});
-  return{h,a,hz:hzH+":"+hzA,goals,gc:cnt("gc"),elf:cnt("elf"),rot:cnt("rot"),hl:cnt("hl")};
+  ev.forEach(e=>{if(!isGoal(e))return;const g=goalFor(e);g==="h"?h++:a++;if(e.half===0){hzH=h;hzA=a}goals.push({min:minute(e.t,e.half),sc:h+":"+a,team:g,og:e.type==="eig"})});
+  return{h,a,hz:hzH+":"+hzA,goals,elf:cnt("elf"),rot:cnt("rot"),hl:cnt("hl")};
 }
 function renderReport(){
   const R=$("report");
@@ -549,12 +555,12 @@ function renderReport(){
     s.goals.forEach(g=>{const li=document.createElement("li");
       const m=document.createElement("span");m.className="m";m.textContent=g.min;
       const sc=document.createElement("span");sc.className="s";sc.textContent=g.sc;
-      const n=document.createElement("span");n.className="n "+g.team;n.textContent=teamName(g.team);
+      const n=document.createElement("span");n.className="n "+g.team;n.textContent=teamName(g.team)+(g.og?" (ET)":"");
       li.append(m,sc,n);ul.appendChild(li)});
     R.appendChild(ul);
   }
   const st=document.createElement("div");st.className="stats";
-  [["Highlights",s.hl],["Chancen",s.gc],["Elfmeter",s.elf],["Rot",s.rot]].forEach(([l,v])=>{const x=document.createElement("div");x.className="stat";const b=document.createElement("b");b.textContent=v;const sm=document.createElement("small");sm.textContent=l;x.append(b,sm);st.appendChild(x)});
+  [["Highlights",s.hl],["Elfmeter",s.elf],["Rot",s.rot]].forEach(([l,v])=>{const x=document.createElement("div");x.className="stat";const b=document.createElement("b");b.textContent=v;const sm=document.createElement("small");sm.textContent=l;x.append(b,sm);st.appendChild(x)});
   R.appendChild(st);
 }
 function preview(){$("pvHome").textContent=$("inHome").value.trim()||"Heim";$("pvAway").textContent=$("inAway").value.trim()||"Gast"}
@@ -574,7 +580,7 @@ function tag(type,team,btn){
   const e={id:now+"-"+Math.random().toString(36).slice(2,6),t:now,half,type,team};
   S.events.push(e);save();haptic();
   btn.classList.remove("flash");void btn.offsetWidth;btn.classList.add("flash");
-  const sc=type==="tor"?" "+scoreMap().m[e.id]:type==="est"?" i.E. "+penMap().m[e.id]:"";
+  const sc=isGoal(e)?" "+scoreMap().m[e.id]:type==="est"?" i.E. "+penMap().m[e.id]:"";
   toast(typeName(type)+sc+" · "+fmtDur(now-S.halves[half].rec));
   renderScore();renderLog();if(type==="est"){const p=penMap();$("penLbl").textContent="i.E. "+p.h+":"+p.a}
 }
@@ -647,8 +653,8 @@ function editor(e){
 }
 // Filter in der Liste (nur Anzeige, die kopierte Liste bleibt vollständig)
 let filterType="";
-const FILTERS=[["","Alle"],["tor","Tore"],["gc","Großchancen"],["elf","Elfmeter"],["rot","Rot"],["hl","Highlights"],["es","Elfmeterschießen"]];
-function fmatch(e,k){return !k||(k==="es"?(e.type==="est"||e.type==="esm"):e.type===k)}
+const FILTERS=[["","Alle"],["tor","Tore"],["elf","Elfmeter"],["rot","Rot"],["hl","Highlights"],["es","Elfmeterschießen"]];
+function fmatch(e,k){if(!k)return true;if(k==="es")return e.type==="est"||e.type==="esm";if(k==="tor")return isGoal(e);if(k==="elf")return e.type==="elf"||e.type==="elfv";return e.type===k}
 function renderFilters(){
   const F=$("filters");F.textContent="";F.hidden=!S.events.length;
   if(filterType&&!S.events.some(e=>fmatch(e,filterType)))filterType="";
@@ -717,7 +723,7 @@ function shareText(txt,title){
 function shareList(){shareText(exportText(),S.home+" – "+S.away)}
 
 // ---------- JSON-Export (CutClient) ----------
-const JTYPES={tor:["goal","Tor"],gc:["big_chance","Großchance"],elf:["penalty","Elfmeter"],rot:["red_card","Rote Karte"],hl:["highlight","Highlight"],est:["shootout_scored","Elfmeterschießen – getroffen"],esm:["shootout_missed","Elfmeterschießen – verschossen"]};
+const JTYPES={anst:["kickoff","Anstoss"],tor:["goal","Tor"],eig:["own_goal","Eigentor"],elf:["penalty_foul","Elfmeter - foul"],elfv:["penalty_missed","Elfmeter - verschossen"],rot:["red_card","Rote Karte"],hl:["highlight","Highlight"],abpf:["final_whistle","Abpfiff"],est:["shootout_scored","Elfmeterschießen – getroffen"],esm:["shootout_missed","Elfmeterschießen – verschossen"]};
 const FPS=25;
 function jSec(ms){return Math.round(Math.max(0,ms))/1000}
 function jTC(ms){ms=Math.max(0,Math.round(ms));const s=Math.floor(ms/1000),f=Math.floor(ms%1000/(1000/FPS));return pad(Math.floor(s/3600))+":"+pad(Math.floor(s%3600/60))+":"+pad(s%60)+":"+pad(f)}
@@ -733,10 +739,16 @@ function jsonData(){
     if(hv.end){const r=recs(h).filter(x=>x<=hv.end).pop()||hv.rec;sg.end_offset_seconds=jSec(hv.end-r);sg.end_timecode=jTC(hv.end-r)}
     segs.push(sg);
   });
-  sorted().forEach((e,i)=>{
-    const off=e.t-evStart(e),ty=JTYPES[e.type]||[e.type,typeName(e.type)],m=minute(e.t,e.half);
-    const o={id:i+1,segment:e.half+1,recording_file:fileNo[e.half+"-"+evFile(e)]||null,type:ty[0],label:ty[1],
-      team:e.team==="h"?"home":"away",team_name:teamName(e.team),
+  // Anstoss und Abpfiff jeder Halbzeit (auch Verlängerung) kommen aus den Spielschritten
+  const pts=[];
+  [0,1,2].forEach(h=>{const hv=S.halves[h],P=(t,type)=>{if(t)pts.push({t,half:h,type,pseudo:true})};
+    P(hv.kick,"anst");if(h===2){P(hv.mid,"abpf");P(hv.kick2,"anst")}P(hv.end,"abpf")});
+  const fileAt=(h,t)=>{const r=recs(h);let i=0;r.forEach((st,j)=>{if(st<=t)i=j});return{st:r[i],no:fileNo[h+"-"+(i+1)]}};
+  S.events.map(e=>Object.assign({},e)).concat(pts).sort((a,b)=>a.t-b.t).forEach((e,i)=>{
+    const f=e.pseudo?fileAt(e.half,e.t):{st:evStart(e),no:fileNo[e.half+"-"+evFile(e)]};
+    const off=e.t-f.st,ty=JTYPES[e.type==="gc"?"hl":e.type]||[e.type,typeName(e.type)],m=minute(e.t,e.half);
+    const o={id:i+1,segment:e.half+1,recording_file:f.no||null,type:ty[0],label:ty[1],
+      team:e.pseudo?null:e.team==="h"?"home":"away",team_name:e.pseudo?null:teamName(e.team),
       offset_seconds:jSec(off),timecode:jTC(off),match_minute:m==="vor Anpfiff"?null:m,
       score_after:sm.m[e.id]||pm.m[e.id]||null,tagged_at:jISO(e.t)};
     if(e.num)o.player_number=e.num;
@@ -746,7 +758,7 @@ function jsonData(){
   if(etPlayed()){match.after_extra_time=true;match.extra_time_half_length_minutes=etLen()}
   if(penPlayed())match.penalty_shootout={home:pm.h,away:pm.a};
   return{format:"highlight-tagger-events",format_version:1,exported_at:jISO(Date.now()),match,
-    video:{format:"AVCHD",fps:FPS,time_reference:"offset_seconds und timecode zählen ab Start der jeweiligen Aufnahme (pro Halbzeit eine Aufnahme). tagged_at ist die Uhrzeit des Handys beim Antippen."},
+    video:{format:"AVCHD",fps:FPS,time_reference:"offset_seconds und timecode zählen ab Start der jeweiligen Aufnahme (pro Halbzeit eine Aufnahme). tagged_at ist die Uhrzeit des Handys beim Antippen. Eigentor steht beim Team des Spielers und zählt für den Gegner."},
     event_types:Object.fromEntries(Object.values(JTYPES)),segments:segs,events:evs};
 }
 function jsonName(){return (S.home+"_"+S.away+"_"+jDate(S.date)).replace(/[^0-9A-Za-zÄÖÜäöüß_-]+/g,"-").replace(/-+/g,"-")+".json"}
