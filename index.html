@@ -723,7 +723,10 @@ function shareText(txt,title){
 function shareList(){shareText(exportText(),S.home+" – "+S.away)}
 
 // ---------- JSON-Export (CutClient) ----------
-const JTYPES={anst:["kickoff","Anstoss"],tor:["goal","Tor"],eig:["own_goal","Eigentor"],elf:["penalty_foul","Elfmeter - foul"],elfv:["penalty_missed","Elfmeter - verschossen"],rot:["red_card","Rote Karte"],hl:["highlight","Highlight"],abpf:["final_whistle","Abpfiff"],est:["shootout_scored","Elfmeterschießen – getroffen"],esm:["shootout_missed","Elfmeterschießen – verschossen"]};
+const JTYPES={anst:["kickoff","Anstoss"],tor:["goal","Tor"],eig:["own_goal","Eigentor"],elf:["penalty_foul","Elfmeter - foul"],elfv:["penalty_missed","Elfmeter - verschossen"],rot:["red_card","Rote Karte"],hl:["highlight","Highlight"],abpf:["final_whistle","Abpfiff"],est:["goal","Tor"],esm:["penalty_missed","Elfmeter - verschossen"]};
+// Segmente im Export: Verlängerung wird in zwei Halbzeiten geteilt (Grenze: Seitenwechsel)
+const J_SEG=["1. Halbzeit","2. Halbzeit","1. Halbzeit Verlängerung","2. Halbzeit Verlängerung","Elfmeterschießen"];
+function jSeg(h,t){if(h<2)return h+1;if(h===3)return 5;const hv=S.halves[2];return hv.mid&&t>hv.mid?4:3}
 const FPS=25;
 function jSec(ms){return Math.round(Math.max(0,ms))/1000}
 function jTC(ms){ms=Math.max(0,Math.round(ms));const s=Math.floor(ms/1000),f=Math.floor(ms%1000/(1000/FPS));return pad(Math.floor(s/3600))+":"+pad(Math.floor(s%3600/60))+":"+pad(s%60)+":"+pad(f)}
@@ -733,11 +736,14 @@ function jsonData(){
   const sm=scoreMap(),pm=penMap(),segs=[],evs=[],fileNo={};let n=0;
   [0,1,2,3].forEach(h=>{const hv=S.halves[h];if(!hv.rec)return;
     recs(h).forEach((st,i)=>{fileNo[h+"-"+(i+1)]=++n});
-    const sg={segment:h+1,name:SEG_NAMES[h],recording_file:fileNo[h+"-1"],recording_started_at:jISO(hv.rec)};
-    if(hv.kick){sg.kickoff_offset_seconds=jSec(hv.kick-hv.rec);sg.kickoff_timecode=jTC(hv.kick-hv.rec)}
-    if(h===2&&hv.kick2){sg.second_half_kickoff_offset_seconds=jSec(hv.kick2-hv.rec);sg.second_half_kickoff_timecode=jTC(hv.kick2-hv.rec)}
-    if(hv.end){const r=recs(h).filter(x=>x<=hv.end).pop()||hv.rec;sg.end_offset_seconds=jSec(hv.end-r);sg.end_timecode=jTC(hv.end-r)}
-    segs.push(sg);
+    const rel=t=>t-(recs(h).filter(x=>x<=t).pop()||hv.rec);
+    const mk=(no,k,e)=>{const sg={segment:no,name:J_SEG[no-1],recording_file:fileNo[h+"-1"],recording_started_at:jISO(hv.rec)};
+      if(k){sg.kickoff_offset_seconds=jSec(rel(k));sg.kickoff_timecode=jTC(rel(k))}
+      if(e){sg.end_offset_seconds=jSec(rel(e));sg.end_timecode=jTC(rel(e))}
+      segs.push(sg)};
+    if(h<2)mk(h+1,hv.kick,hv.end);
+    else if(h===2){mk(3,hv.kick,hv.mid);if(hv.mid)mk(4,hv.kick2,hv.end)}
+    else mk(5,null,hv.end);
   });
   // Anstoss und Abpfiff jeder Halbzeit (auch Verlängerung) kommen aus den Spielschritten
   const pts=[];
@@ -747,7 +753,7 @@ function jsonData(){
   S.events.map(e=>Object.assign({},e)).concat(pts).sort((a,b)=>a.t-b.t).forEach((e,i)=>{
     const f=e.pseudo?fileAt(e.half,e.t):{st:evStart(e),no:fileNo[e.half+"-"+evFile(e)]};
     const off=e.t-f.st,ty=JTYPES[e.type==="gc"?"hl":e.type]||[e.type,typeName(e.type)],m=minute(e.t,e.half);
-    const o={id:i+1,segment:e.half+1,recording_file:f.no||null,type:ty[0],label:ty[1],
+    const o={id:i+1,segment:jSeg(e.half,e.t),recording_file:f.no||null,type:ty[0],label:ty[1],
       team:e.pseudo?null:e.team==="h"?"home":"away",team_name:e.pseudo?null:teamName(e.team),
       offset_seconds:jSec(off),timecode:jTC(off),match_minute:m==="vor Anpfiff"?null:m,
       score_after:sm.m[e.id]||pm.m[e.id]||null,tagged_at:jISO(e.t)};
