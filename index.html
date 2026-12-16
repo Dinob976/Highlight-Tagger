@@ -285,15 +285,8 @@ h1{font-family:var(--display);font-weight:800;font-size:28px;line-height:1;margi
 .ev.h[data-type=hl] svg,.badge.h[data-type=hl]{color:var(--home-star)}
 .ev.a[data-type=hl] svg,.badge.a[data-type=hl]{color:var(--away-star)}
 
-/* Startbildschirm: Zuletzt genutzt oben, Farben hinter einem Button, Checkliste ohne Box, Start-Button unten in Daumennähe */
+/* Startbildschirm: Farben hinter einem Button, Checkliste ohne Box, Start-Button unten in Daumennähe */
 .lbl{font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
-.recent{display:flex;flex-direction:column;gap:6px}
-.rchips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}
-.rchips::-webkit-scrollbar{display:none}
-.rchip{flex:none;display:flex;align-items:center;gap:7px;max-width:85%;min-height:42px;background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:700;font-size:15px;white-space:nowrap}
-.rchip span{overflow:hidden;text-overflow:ellipsis}
-.rchip i{width:12px;height:12px;border-radius:50%;flex:none;border:1px solid var(--line)}
-.rchip b{flex:none;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;background:var(--warn);color:#111;border-radius:6px;padding:2px 6px}
 .colbtn{align-self:flex-start;display:flex;align-items:center;gap:10px;min-height:44px;background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:999px;padding:8px 16px 8px 10px;font-weight:700;font-size:15px}
 .colbtn .dots{display:flex}
 .colbtn .dots i{width:20px;height:20px;border-radius:50%;border:2px solid var(--paper);box-shadow:0 0 0 1px var(--line)}
@@ -338,10 +331,6 @@ h1{font-family:var(--display);font-weight:800;font-size:28px;line-height:1;margi
         <div class="score"><b>0</b><i>:</i><b>0</b></div>
         <div class="tm a"><small>Gast</small><span id="pvAway">Gast</span></div>
       </div>
-    </div>
-    <div class="recent" id="recent" hidden>
-      <span class="lbl">Zuletzt genutzt</span>
-      <div class="rchips" id="recentList"></div>
     </div>
     <label class="f h" for="inHome">Heimmannschaft
       <input type="text" id="inHome" placeholder="Heimteam eingeben" autocomplete="off">
@@ -558,7 +547,7 @@ function renderScore(){
 }
 
 function render(){
-  if(!S){$("top").hidden=false;$("setup").hidden=false;$("live").hidden=true;preview();buildSwatches();buildHL();applyColors(selH,selA);renderRecent();renderArch();return}
+  if(!S){$("top").hidden=false;$("setup").hidden=false;$("live").hidden=true;preview();buildSwatches();buildHL();applyColors(selH,selA);renderArch();return}
   applyColors(S.hc||"blau",S.ac||"orange");
   $("setup").hidden=true;$("live").hidden=false;
   $("mHome").textContent=S.home;$("mAway").textContent=S.away;
@@ -965,7 +954,9 @@ function buildHL(){
 
 
 // Trikotfarben
-const COLORS={blau:["Blau","#0b47b3","#07307a","#fff"],hellblau:["Hellblau","#3f9be0","#2577b5","#fff"],rot:["Rot","#c8102e","#8c0b20","#fff"],orange:["Orange","#e05a0a","#a03f05","#fff"],gelb:["Gelb","#f2c200","#cfa300","#111"],gruen:["Grün","#13803b","#0c5a29","#fff"],lila:["Lila","#6a2fb0","#47207a","#fff"],schwarz:["Schwarz","#1f262e","#0b0f14","#fff"],weiss:["Weiß","#ffffff","#e2e7ec","#111"]};
+const COLORS={blau:["Blau","#0b47b3","#07307a","#fff"],hellblau:["Hellblau","#3f9be0","#2577b5","#fff"],rot:["Rot","#c8102e","#8c0b20","#fff"],orange:["Orange","#e05a0a","#a03f05","#fff"],gelb:["Gelb","#f2c200","#cfa300","#111"],gruen:["Grün","#13803b","#0c5a29","#fff"],lila:["Lila","#6a2fb0","#47207a","#fff"],schwarz:["Schwarz","#1f262e","#0b0f14","#fff"],weiss:["Weiß","#ffffff","#e2e7ec","#111"],
+  navy:["Dunkelblau","#14275c","#0b1a40","#fff"],weinrot:["Weinrot","#7a1530","#550e21","#fff"],tuerkis:["Türkis","#0a8a8f","#066266","#fff"],pink:["Pink","#d6307e","#a0225d","#fff"],
+  dunkelgruen:["Dunkelgrün","#0b4d2b","#06331c","#fff"],hellgruen:["Hellgrün","#6cc04a","#4b8f31","#111"],grau:["Grau","#6b7480","#4b525b","#fff"],gold:["Gold","#b8902a","#8a6a1c","#111"]};
 var selH="blau",selA="rot";
 function applyColors(hk,ak){
   const r=document.documentElement.style,night=document.documentElement.classList.contains("night");
@@ -987,17 +978,6 @@ $("inHome").addEventListener("input",preview);$("inAway").addEventListener("inpu
 // Trikotfarben nur bei Bedarf aufklappen
 function updDots(){$("dotH").style.background=(COLORS[selH]||COLORS.blau)[1];$("dotA").style.background=(COLORS[selA]||COLORS.rot)[1]}
 $("btnColors").addEventListener("click",()=>{const c=$("colors"),open=c.hidden;c.hidden=!open;$("btnColors").setAttribute("aria-expanded",open);haptic()});
-// Zuletzt genutzte Teams aus den letzten Spielen, mit ihrer Trikotfarbe
-function recentTeams(){const seen=new Map();loadArch().forEach(g=>{[[g.home,g.hc],[g.away,g.ac]].forEach(([n,c])=>{const k=(n||"").trim();if(k&&k!=="Heim"&&k!=="Gast"&&!seen.has(k.toLowerCase()))seen.set(k.toLowerCase(),{n:k,c:c||"blau"})})});return [...seen.values()].slice(0,6)}
-function renderRecent(){
-  const list=recentTeams(),box=$("recentList");$("recent").hidden=!list.length;box.textContent="";
-  list.forEach((t,i)=>{const b=document.createElement("button");b.type="button";b.className="rchip";b.id="recent-"+i;
-    const dot=document.createElement("i");dot.style.background=(COLORS[t.c]||COLORS.blau)[1];const nm=document.createElement("span");nm.textContent=t.n;b.append(dot,nm);
-    if(i===0){const bd=document.createElement("b");bd.textContent="zuletzt";b.appendChild(bd)}
-    b.addEventListener("click",()=>{const h=$("inHome"),a=$("inAway"),toHome=!h.value.trim();(toHome?h:a).value=t.n;if(COLORS[t.c]){if(toHome)selH=t.c;else selA=t.c}
-      haptic();preview();buildSwatches();applyColors(selH,selA)});
-    box.appendChild(b)});
-}
 $("btnStep").addEventListener("click",step);
 $("btnUndo").addEventListener("click",undo);
 $("btnCopy").addEventListener("click",copyList);
