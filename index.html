@@ -285,6 +285,39 @@ h1{font-family:var(--display);font-weight:800;font-size:28px;line-height:1;margi
 .ev.h[data-type=hl] svg,.badge.h[data-type=hl]{color:var(--home-star)}
 .ev.a[data-type=hl] svg,.badge.a[data-type=hl]{color:var(--away-star)}
 
+/* Startbildschirm: Zuletzt genutzt oben, Farben hinter einem Button, Checkliste ohne Box, Start-Button unten in Daumennähe */
+.lbl{font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+.recent{display:flex;flex-direction:column;gap:6px}
+.rchips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+.rchips::-webkit-scrollbar{display:none}
+.rchip{flex:none;display:flex;align-items:center;gap:7px;max-width:85%;min-height:42px;background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:700;font-size:15px;white-space:nowrap}
+.rchip span{overflow:hidden;text-overflow:ellipsis}
+.rchip i{width:12px;height:12px;border-radius:50%;flex:none;border:1px solid var(--line)}
+.rchip b{flex:none;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;background:var(--warn);color:#111;border-radius:6px;padding:2px 6px}
+.colbtn{align-self:flex-start;display:flex;align-items:center;gap:10px;min-height:44px;background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:999px;padding:8px 16px 8px 10px;font-weight:700;font-size:15px}
+.colbtn .dots{display:flex}
+.colbtn .dots i{width:20px;height:20px;border-radius:50%;border:2px solid var(--paper);box-shadow:0 0 0 1px var(--line)}
+.colbtn .dots i+i{margin-left:-6px}
+.colbtn[aria-expanded=true]{border-color:var(--ink)}
+.colors{display:flex;flex-direction:column;gap:8px}
+.colors .swatches{margin-top:0}
+.prep{display:flex;flex-direction:column;gap:8px;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px var(--pad)}
+.prep ul{margin:0;padding:0;list-style:none;display:grid;gap:7px}
+.prep li{display:flex;align-items:baseline;gap:8px;font-weight:700;font-size:16px;flex-wrap:wrap}
+.prep li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--warn);flex:none;transform:translateY(-2px)}
+.prep em{font-style:normal;font-weight:500;font-size:14px;color:var(--muted)}
+.gobar{position:sticky;bottom:0;z-index:5;background:var(--bg);padding:8px 0 max(8px,env(safe-area-inset-bottom,0px));margin-block:-8px}
+/* Graue Buttons erklären sich, Fehler wackeln */
+.ev.off{opacity:.3}
+.ev.shake{animation:shake .38s}
+@keyframes shake{0%,100%{transform:none}20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+/* Rückmeldung im Button: Ladekreis, dann Haken */
+.busy{pointer-events:none}
+.spin{display:inline-block;width:.85em;height:.85em;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-.1em;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.btn.done,.abtns button.done{background:var(--ok);border-color:var(--ok);color:#fff}
+
+@media (prefers-reduced-motion:reduce){.ev.shake,.spin{animation:none}}
 @media (prefers-reduced-motion:reduce){.dot,.ev.flash::after,.score b.bump,.modal,.mbox,.toast{animation:none}.ev,.toast{transition:none}}
 </style>
 </head>
@@ -306,26 +339,35 @@ h1{font-family:var(--display);font-weight:800;font-size:28px;line-height:1;margi
         <div class="tm a"><small>Gast</small><span id="pvAway">Gast</span></div>
       </div>
     </div>
+    <div class="recent" id="recent" hidden>
+      <span class="lbl">Zuletzt genutzt</span>
+      <div class="rchips" id="recentList"></div>
+    </div>
     <label class="f h" for="inHome">Heimmannschaft
       <input type="text" id="inHome" placeholder="Heimteam eingeben" autocomplete="off">
     </label>
-    <div class="swatches" id="swH" role="radiogroup" aria-label="Trikotfarbe Heim"></div>
     <label class="f a" for="inAway">Gastmannschaft
       <input type="text" id="inAway" placeholder="Gastteam eingeben" autocomplete="off">
     </label>
-    <div class="swatches" id="swA" role="radiogroup" aria-label="Trikotfarbe Gast"></div>
+    <button type="button" class="colbtn" id="btnColors" aria-expanded="false" aria-controls="colors"><span class="dots"><i id="dotH"></i><i id="dotA"></i></span>Trikotfarben ändern</button>
+    <div class="colors" id="colors" hidden>
+      <span class="lbl">Heim</span>
+      <div class="swatches" id="swH" role="radiogroup" aria-label="Trikotfarbe Heim"></div>
+      <span class="lbl">Gast</span>
+      <div class="swatches" id="swA" role="radiogroup" aria-label="Trikotfarbe Gast"></div>
+    </div>
     <div class="hlbox"><span>Halbzeitlänge</span><div class="hlseg" id="hlSeg" role="radiogroup" aria-label="Halbzeitlänge"></div></div>
-    <div class="info" role="note">
-      <div class="info-h"><span aria-hidden="true">!</span>Vor dem Start prüfen</div>
+    <div class="prep" role="note">
+      <span class="lbl">Vor dem Start</span>
       <ul>
-        <li><b>Akkus geladen</b>Kamera, Monitor, Ersatzakku</li>
-        <li><b>Karte formatiert</b>Vorher alles gesichert</li>
-        <li><b>AVCHD · FX · 25p eingestellt</b>Höchste Qualität</li>
-        <li><b>Dual-Aufnahme an</b>Zweite Datei für die Taktik</li>
-        <li><b>Stativ waagerecht</b>Kurz die Wasserwaage prüfen</li>
+        <li>Akkus geladen <em>Kamera, Monitor, Ersatzakku</em></li>
+        <li>Karte formatiert <em>vorher alles gesichert</em></li>
+        <li>AVCHD · FX · 25p <em>höchste Qualität</em></li>
+        <li>Dual-Aufnahme an <em>zweite Datei für die Taktik</em></li>
+        <li>Stativ waagerecht <em>Wasserwaage</em></li>
       </ul>
     </div>
-    <button class="btn go" id="btnStart">Spiel anlegen</button>
+    <div class="gobar"><button class="btn go" id="btnStart">Spiel anlegen</button></div>
     <div class="arch" id="arch" hidden>
       <div class="sect">Letzte Spiele <span id="archCnt"></span></div>
       <div class="list" id="archList"></div>
@@ -516,7 +558,7 @@ function renderScore(){
 }
 
 function render(){
-  if(!S){$("top").hidden=false;$("setup").hidden=false;$("live").hidden=true;preview();buildSwatches();buildHL();applyColors(selH,selA);renderArch();return}
+  if(!S){$("top").hidden=false;$("setup").hidden=false;$("live").hidden=true;preview();buildSwatches();buildHL();applyColors(selH,selA);renderRecent();renderArch();return}
   applyColors(S.hc||"blau",S.ac||"orange");
   $("setup").hidden=true;$("live").hidden=false;
   $("mHome").textContent=S.home;$("mAway").textContent=S.away;
@@ -535,7 +577,7 @@ function render(){
   $("btnStep").parentElement.style.gridTemplateColumns=(nx||!ch.hidden)?"":"1fr";
   $("top").hidden=true;
   const pen=curHalf()===3,shown=pen?PEN_TYPES:MATCH_TYPES;
-  document.querySelectorAll(".ev").forEach(b=>{b.hidden=!shown.includes(b.dataset.type);b.style.order=shown.indexOf(b.dataset.type);b.disabled=!canTag()});
+  document.querySelectorAll(".ev").forEach(b=>{b.hidden=!shown.includes(b.dataset.type);b.style.order=shown.indexOf(b.dataset.type);const off=!canTag();b.classList.toggle("off",off);b.setAttribute("aria-disabled",off)});
   // Alle Buttons gleich, nur die häufigsten (Highlight, Tor; im Elfmeterschießen Getroffen/Verschossen) etwas höher
   const big=pen?["est","esm"]:["hl","tor"];
   $("evGrid").style.gridTemplateRows="auto "+shown.map(t=>big.includes(t)?"minmax(52px,1.2fr)":"minmax(46px,1fr)").join(" ");
@@ -611,8 +653,10 @@ function buildGrid(){
   })});
 }
 
+// Grauer Button: kurz wackeln, ohne Meldung
+function blocked(btn){btn.classList.remove("shake");void btn.offsetWidth;btn.classList.add("shake");haptic()}
 function tag(type,team,btn){
-  if(!canTag())return;
+  if(!canTag()){blocked(btn);return}
   const now=Date.now(),half=curHalf();
   const e={id:now+"-"+Math.random().toString(36).slice(2,6),t:now,half,type,team};
   S.events.push(e);save();haptic();
@@ -748,16 +792,22 @@ function exportText(){
 }
 
 // ---------- Teilen ----------
-function copyText(txt,onFail){
-  const ok=()=>toast("Kopiert – jetzt einfügen");
+// Rückmeldung direkt im Button: Ladekreis während es läuft, danach Haken
+function btnBusy(b,label){if(!b)return;if(b.dataset.lbl==null)b.dataset.lbl=b.textContent;clearTimeout(b._t);b.classList.remove("done");b.classList.add("busy");b.textContent="";const sp=document.createElement("span");sp.className="spin";sp.setAttribute("aria-hidden","true");b.append(sp,label)}
+function btnDone(b,label){if(!b)return;if(b.dataset.lbl==null)b.dataset.lbl=b.textContent;clearTimeout(b._t);b.classList.remove("busy");b.classList.add("done");b.textContent="✓ "+label;haptic();
+  b._t=setTimeout(()=>btnReset(b),1600)}
+function btnReset(b){if(!b||b.dataset.lbl==null)return;clearTimeout(b._t);b.classList.remove("busy","done");b.textContent=b.dataset.lbl;delete b.dataset.lbl;fitOne(b)}
+function copyText(txt,onFail,btn){
+  const ok=()=>btn?btnDone(btn,"Kopiert"):toast("Kopiert – jetzt einfügen");
   try{navigator.clipboard.writeText(txt).then(ok,()=>onFail?onFail():toast("Kopieren ging nicht – Text lange drücken",true))}catch(e){onFail?onFail():toast("Kopieren ging nicht – Text lange drücken",true)}
 }
-function shareText(txt,title){
+function shareText(txt,title,btn){
   if(navigator.share){
-    navigator.share({title:title,text:txt}).catch(e=>{if(e&&e.name==="AbortError")return;copyText(txt)});
-  }else copyText(txt);
+    btnBusy(btn,"Teilen …");
+    navigator.share({title:title,text:txt}).then(()=>btnDone(btn,"Geteilt"),e=>{btnReset(btn);if(e&&e.name==="AbortError")return;copyText(txt,null,btn)});
+  }else copyText(txt,null,btn);
 }
-function shareList(){shareText(exportText(),S.home+" – "+S.away)}
+function shareList(){shareText(exportText(),S.home+" – "+S.away,$("btnShare"))}
 
 // ---------- JSON-Export (CutClient) ----------
 const JTYPES={anst:["kickoff","Anstoss"],tor:["goal","Tor"],eig:["own_goal","Eigentor"],elf:["penalty_foul","Elfmeter - foul"],elfv:["penalty_missed","Elfmeter - verschossen"],rot:["red_card","Rote Karte"],hl:["highlight","Highlight"],abpf:["final_whistle","Abpfiff"],est:["goal","Tor"],esm:["penalty_missed","Elfmeter - verschossen"]};
@@ -805,18 +855,19 @@ function jsonData(){
     event_types:Object.fromEntries(Object.values(JTYPES)),segments:segs,events:evs};
 }
 function jsonName(){return (S.home+"_"+S.away+"_"+jDate(S.date)).replace(/[^0-9A-Za-zÄÖÜäöüß_-]+/g,"-").replace(/-+/g,"-")+".json"}
-function shareJSON(txt,name){
+function shareJSON(txt,name,btn){
   let f=null;
   try{for(const ty of ["application/json","text/plain"]){const c=new File([txt],name,{type:ty});if(navigator.canShare&&navigator.canShare({files:[c]})){f=c;break}}}catch(e){}
-  if(f){navigator.share({files:[f]}).catch(e=>{if(e&&e.name==="AbortError")return;saveJSON(txt,name)});return}
-  saveJSON(txt,name);
+  btnBusy(btn,"Exportiere …");
+  if(f){navigator.share({files:[f]}).then(()=>btnDone(btn,"Exportiert"),e=>{if(e&&e.name==="AbortError"){btnReset(btn);return}saveJSON(txt,name,btn)});return}
+  setTimeout(()=>saveJSON(txt,name,btn),350);
 }
-function saveJSON(txt,name){
+function saveJSON(txt,name,btn){
   try{const u=URL.createObjectURL(new Blob([txt],{type:"application/json"})),a=document.createElement("a");
-    a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);toast("JSON-Datei gespeichert");
-  }catch(e){copyText(txt)}
+    a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);btn?btnDone(btn,"Gespeichert"):toast("JSON-Datei gespeichert");
+  }catch(e){btnReset(btn);copyText(txt)}
 }
-function exportJSONFor(G){const run=()=>[JSON.stringify(jsonData(),null,2),jsonName()];const [txt,name]=G?withGame(G,run):run();shareJSON(txt,name)}
+function exportJSONFor(G,btn){const run=()=>[JSON.stringify(jsonData(),null,2),jsonName()];const [txt,name]=G?withGame(G,run):run();shareJSON(txt,name,btn)}
 
 // ---------- Archiv ----------
 const ARCHKEY="dl-highlight-tagger-archiv";
@@ -846,14 +897,14 @@ function renderArch(){
       const det=document.createElement("div");det.className="adet";
       const pre=document.createElement("pre");pre.textContent=txt;
       const bt=document.createElement("div");bt.className="abtns";
-      const b1=document.createElement("button");b1.className="pri";b1.textContent=navigator.share?"Teilen":"Kopieren";b1.addEventListener("click",()=>shareText(txt,g.home+" – "+g.away));
-      const b2=document.createElement("button");b2.textContent="Kopieren";b2.addEventListener("click",()=>copyText(txt));
+      const b1=document.createElement("button");b1.className="pri";b1.textContent=navigator.share?"Teilen":"Kopieren";b1.addEventListener("click",()=>shareText(txt,g.home+" – "+g.away,b1));
+      const b2=document.createElement("button");b2.textContent="Kopieren";b2.addEventListener("click",()=>copyText(txt,null,b2));
       const b3=document.createElement("button");b3.textContent="Löschen";
       b3.addEventListener("click",async()=>{
         if(!await ask("Spiel löschen?",g.home+" – "+g.away+" wird aus dem Archiv gelöscht.","Löschen",true))return;
         saveArch(loadArch().filter(x=>x.date!==g.date));archOpen=null;haptic();toast("Gelöscht");renderArch();
       });
-      const b4=document.createElement("button");b4.className="json";b4.textContent=".json-Export für CutClient";b4.addEventListener("click",()=>exportJSONFor(g));
+      const b4=document.createElement("button");b4.className="json";b4.textContent=".json-Export für CutClient";b4.addEventListener("click",()=>exportJSONFor(g,b4));
       bt.append(b1,b2,b3,b4);det.append(pre,bt);L.appendChild(det);
     }
   });
@@ -861,7 +912,7 @@ function renderArch(){
 
 function copyList(){
   const txt=exportText(),fb=$("fallback");
-  const done=()=>{toast("Kopiert – jetzt einfügen");fb.hidden=true};
+  const done=()=>{btnDone($("btnCopy"),"Kopiert");fb.hidden=true};
   const fail=()=>{fb.value=txt;fb.hidden=false;fb.focus();fb.select();toast("Text markiert – lange drücken zum Kopieren")};
   try{navigator.clipboard.writeText(txt).then(done,fail)}catch(e){fail()}
 }
@@ -924,6 +975,7 @@ function applyColors(hk,ak){
     r.setProperty("--"+p+"-star",k==="gelb"||k==="weiss"?c[3]:"#ffd23f");});
 }
 function buildSwatches(){
+  updDots();
   [["swH","h"],["swA","a"]].forEach(([id,t])=>{const box=$(id);box.textContent="";
     Object.entries(COLORS).forEach(([k,c])=>{const b=document.createElement("button");b.type="button";b.id=id+"-"+k;
       b.style.background=c[1];b.style.color=c[3];b.setAttribute("role","radio");b.setAttribute("aria-label",c[0]);b.title=c[0];
@@ -932,11 +984,25 @@ function buildSwatches(){
   });
 }
 $("inHome").addEventListener("input",preview);$("inAway").addEventListener("input",preview);
+// Trikotfarben nur bei Bedarf aufklappen
+function updDots(){$("dotH").style.background=(COLORS[selH]||COLORS.blau)[1];$("dotA").style.background=(COLORS[selA]||COLORS.rot)[1]}
+$("btnColors").addEventListener("click",()=>{const c=$("colors"),open=c.hidden;c.hidden=!open;$("btnColors").setAttribute("aria-expanded",open);haptic()});
+// Zuletzt genutzte Teams aus den letzten Spielen, mit ihrer Trikotfarbe
+function recentTeams(){const seen=new Map();loadArch().forEach(g=>{[[g.home,g.hc],[g.away,g.ac]].forEach(([n,c])=>{const k=(n||"").trim();if(k&&k!=="Heim"&&k!=="Gast"&&!seen.has(k.toLowerCase()))seen.set(k.toLowerCase(),{n:k,c:c||"blau"})})});return [...seen.values()].slice(0,6)}
+function renderRecent(){
+  const list=recentTeams(),box=$("recentList");$("recent").hidden=!list.length;box.textContent="";
+  list.forEach((t,i)=>{const b=document.createElement("button");b.type="button";b.className="rchip";b.id="recent-"+i;
+    const dot=document.createElement("i");dot.style.background=(COLORS[t.c]||COLORS.blau)[1];const nm=document.createElement("span");nm.textContent=t.n;b.append(dot,nm);
+    if(i===0){const bd=document.createElement("b");bd.textContent="zuletzt";b.appendChild(bd)}
+    b.addEventListener("click",()=>{const h=$("inHome"),a=$("inAway"),toHome=!h.value.trim();(toHome?h:a).value=t.n;if(COLORS[t.c]){if(toHome)selH=t.c;else selA=t.c}
+      haptic();preview();buildSwatches();applyColors(selH,selA)});
+    box.appendChild(b)});
+}
 $("btnStep").addEventListener("click",step);
 $("btnUndo").addEventListener("click",undo);
 $("btnCopy").addEventListener("click",copyList);
 $("btnShare").addEventListener("click",shareList);
-$("btnJson").addEventListener("click",()=>exportJSONFor());
+$("btnJson").addEventListener("click",()=>exportJSONFor(null,$("btnJson")));
 if(navigator.share){$("btnShare").hidden=false;$("btnCopy").className="btn ghost";}
 $("btnNew").addEventListener("click",newGame);
 
